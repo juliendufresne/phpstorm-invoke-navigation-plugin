@@ -17,7 +17,7 @@ offer every matching `__invoke()`, and inherited `__invoke()` methods are found.
 The plugin zip is plain JVM bytecode, so a zip built on one OS installs on any OS. Build wherever is convenient.
 
 Gradle needs a JDK 25. PhpStorm's bundled JBR works, or use any other JDK 25 install. Pass `-PphpstormPath` to
-compile against a local PhpStorm, or drop it to download PhpStorm 2026.2 instead.
+compile against a local PhpStorm, or drop it to download PhpStorm 2026.3.1 instead.
 
 ### macOS
 
@@ -32,7 +32,7 @@ export JAVA_HOME=~/Applications/PhpStorm.app/Contents/jbr/Contents/Home
 locations:
 
 - Toolbox: `~/.local/share/JetBrains/Toolbox/apps/phpstorm`
-- Tarball: wherever it was extracted, for example `/opt/PhpStorm-262.xxxx`
+- Tarball: wherever it was extracted, for example `/opt/PhpStorm-263.xxxx`
 - Snap: `/snap/phpstorm/current`
 
 ```sh

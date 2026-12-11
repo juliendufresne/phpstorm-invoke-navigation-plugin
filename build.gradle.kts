@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "me.dfrsn"
-version = "0.1.0"
+version = "0.1.1"
 
 kotlin {
     jvmToolchain(25)
@@ -24,7 +24,7 @@ dependencies {
         if (localPath.isPresent) {
             local(localPath)
         } else {
-            phpstorm("2026.2")
+            phpstorm("2026.3.1")
         }
         bundledPlugin("com.jetbrains.php")
         testFramework(org.jetbrains.intellij.platform.gradle.TestFrameworkType.Platform)
