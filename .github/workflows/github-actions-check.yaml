@@ -1,0 +1,61 @@
+# GitHub Actions Check
+#
+# Runs dev-tools/bin/github_workflow_scan.py on the workflow files.
+# - On pull requests and pushes touching the workflows: checks that every action is
+#   pinned to a SHA1 with its version comment and source URL, validates the YAML
+#   structure and shellchecks the embedded scripts.
+# - Weekly (and on demand): also fails when a pinned action has a newer version.
+#   Update locally with: dev-tools/bin/github_workflow_scan.py --update
+
+name: GitHub Actions Check
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/**
+      - dev-tools/**
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/**
+      - dev-tools/**
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        # https://github.com/actions/checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pyyaml
+        run: python3 -c 'import yaml' 2> /dev/null || sudo apt-get install --yes python3-yaml
+
+      - name: Check format and lint
+        run: dev-tools/bin/github_workflow_scan.py
+
+  outdated:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        # https://github.com/actions/checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pyyaml
+        run: python3 -c 'import yaml' 2> /dev/null || sudo apt-get install --yes python3-yaml
+
+      - name: Check format, lint and outdated actions
+        run: dev-tools/bin/github_workflow_scan.py --report-outdated

@@ -1,0 +1,91 @@
+# Release
+#
+# On every push to main, releases the version declared in build.gradle.kts if it
+# has no tag yet: runs the tests, builds the plugin zip, then creates the vX.Y.Z
+# tag and a GitHub Release with generated notes and the zip attached.
+# Pushes that keep an already-released version do nothing, so bumping `version`
+# in build.gradle.kts is what triggers a release.
+#
+# Required GitHub Repository Secrets (secrets.*):
+#   GITHUB_TOKEN - Built-in GitHub Actions secret; no additional configuration needed.
+#                  Used by the gh CLI to create the tag and the GitHub Release.
+
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        # https://github.com/actions/checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' build.gradle.kts)
+          if [[ -z "${version}" ]]
+          then
+            echo "::error::Could not read version from build.gradle.kts"
+            exit 1
+          fi
+          printf 'tag=v%s\n' "${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Check whether the tag exists
+        id: tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" > /dev/null
+          then
+            echo "Tag ${TAG} already exists, nothing to release."
+            echo "exists=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "exists=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Setup Java
+        if: steps.tag.outputs.exists == 'false'
+        # https://github.com/actions/setup-java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        if: steps.tag.outputs.exists == 'false'
+        # https://github.com/gradle/actions
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # v6 defaults to 'enhanced', a proprietary caching component that requires
+          # accepting the Gradle Terms of Use. 'basic' is open source (GitHub Actions cache).
+          cache-provider: basic
+
+      - name: Test and build
+        if: steps.tag.outputs.exists == 'false'
+        run: ./gradlew check buildPlugin
+
+      - name: Create release
+        if: steps.tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "${TAG}" build/distributions/*.zip \
+            --target "${GITHUB_SHA}" \
+            --title "${TAG}" \
+            --generate-notes
