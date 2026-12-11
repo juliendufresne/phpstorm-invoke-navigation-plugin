@@ -3,8 +3,8 @@
     <name>PHP __invoke Navigation</name>
     <vendor url="https://github.com/juliendufresne">Julien Dufresne</vendor>
     <description><![CDATA[
-        Ctrl/Cmd+Click (Go to Declaration) on the parentheses of a call to an invokable object,
-        such as <code>($this-&gt;handler)($args)</code> or <code>$callback($args)</code>,
+        Ctrl/Cmd+Click (Go to Declaration) where an invokable object meets its arguments, such as the <code>)(</code> in
+        <code>($this-&gt;handler)($args)</code> or the <code>(</code> in <code>$callback($args)</code>,
         navigates to the <code>__invoke()</code> method of the object's class.
     ]]></description>
 
@@ -12,6 +12,6 @@
     <depends>com.jetbrains.php</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <gotoDeclarationHandler implementation="fr.juliendufresne.invokenav.InvokeGotoDeclarationHandler"/>
+        <psi.implicitReferenceProvider implementation="fr.juliendufresne.invokenav.InvokeReferenceProvider"/>
     </extensions>
 </idea-plugin>

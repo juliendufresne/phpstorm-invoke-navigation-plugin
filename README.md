@@ -1,16 +1,20 @@
 # PHP __invoke Navigation
 
-A PhpStorm plugin: Cmd/Ctrl+Click (Go to Declaration) on the parentheses of an invokable-object call jumps to the
+A PhpStorm plugin: Cmd/Ctrl+Click (Go to Declaration) where an invokable object meets its arguments jumps to the
 class's `__invoke()` method.
 
 ```php
-($this->handler)($args);    // click on any of the parentheses
-$callback($args);           // click on ( or )
-$this->getHandler()($args); // click on the last ( or )
+($this->handler)($args);    // click on )(
+$callback($args);           // click on (
+$this->getHandler()($args); // click on )(
+
+($this->handler)            // a call split over two lines:
+    ($args);                // click on ) or (
 ```
 
-Clicking `handler`, `$callback` and so on keeps the default behavior (go to the property or variable). Union types
-offer every matching `__invoke()`, and inherited `__invoke()` methods are found.
+Hovering with Cmd/Ctrl held underlines the `(`. Clicking `handler`, `$callback`, the arguments or the other
+parentheses keeps the default behavior. Union types offer every matching `__invoke()`, and inherited `__invoke()`
+methods are found.
 
 ## Build
 
