@@ -91,6 +91,23 @@ class InvokeGotoDeclarationHandlerTest : BasePlatformTestCase() {
         )
     }
 
+    fun testUnionWithPrimitiveType() {
+        assertTargets(
+            """
+            function run(callable|Handler|null ${'$'}cb) { ${'$'}cb<caret>(1); }
+            """,
+            "App\\Handler::__invoke",
+        )
+    }
+
+    fun testIgnoresPrimitiveCallee() {
+        assertTargets(
+            """
+            function run(callable|string ${'$'}cb) { ${'$'}cb<caret>(1); }
+            """,
+        )
+    }
+
     fun testIgnoresPlainFunctionCall() {
         assertTargets(
             """

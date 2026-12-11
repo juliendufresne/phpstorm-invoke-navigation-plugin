@@ -2,6 +2,7 @@ package me.dfrsn.invokenav
 
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.project.DumbService
 import com.intellij.psi.PsiElement
 import com.jetbrains.php.PhpIndex
 import com.jetbrains.php.lang.lexer.PhpTokenTypes
@@ -11,6 +12,7 @@ import com.jetbrains.php.lang.psi.elements.MethodReference
 import com.jetbrains.php.lang.psi.elements.ParenthesizedExpression
 import com.jetbrains.php.lang.psi.elements.PhpExpression
 import com.jetbrains.php.lang.psi.elements.PhpTypedElement
+import com.jetbrains.php.lang.psi.resolve.types.PhpType
 
 /**
  * Navigates from the parentheses of an "invokable object" call to the `__invoke()` method of the callee's class.
@@ -28,6 +30,8 @@ class InvokeGotoDeclarationHandler : GotoDeclarationHandler {
     override fun getGotoDeclarationTargets(sourceElement: PsiElement?, offset: Int, editor: Editor?): Array<PsiElement>? {
         val call = findInvokableCall(sourceElement ?: return null) ?: return null
         val callee = call.firstChild as? PhpTypedElement ?: return null
+        // Resolving types needs the indexes, which are unavailable (and would throw) while indexing.
+        if (DumbService.isDumb(callee.project)) return null
 
         val targets = findInvokeMethods(callee)
         return if (targets.isEmpty()) null else targets.toTypedArray()
@@ -58,9 +62,18 @@ class InvokeGotoDeclarationHandler : GotoDeclarationHandler {
     }
 
     private fun findInvokeMethods(callee: PhpTypedElement): List<Method> {
-        val phpIndex = PhpIndex.getInstance(callee.project)
+        val project = callee.project
 
-        return callee.globalType.types
+        // Only pay for global (index-based) resolution when the local type still holds unresolved signatures.
+        val localType = callee.type
+        val type = if (localType.isComplete) localType else localType.global(project)
+
+        // Scalars, arrays and other primitives can never have an `__invoke()`, so skip their index lookups.
+        val classFqns = type.filterPrimitives().types.filterNot { PhpType.isPluralType(it) }
+        if (classFqns.isEmpty()) return emptyList()
+
+        val phpIndex = PhpIndex.getInstance(project)
+        return classFqns
             .asSequence()
             .flatMap { phpIndex.getAnyByFQN(it) }
             .mapNotNull { it.findMethodByName(INVOKE) }
