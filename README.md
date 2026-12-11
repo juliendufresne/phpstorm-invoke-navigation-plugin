@@ -3,6 +3,8 @@
 A PhpStorm plugin: Cmd/Ctrl+Click (Go to Declaration) where an invokable object meets its arguments jumps to the
 class's `__invoke()` method.
 
+![Cmd+Click on the parentheses of invokable calls jumps to __invoke()](docs/demo.gif)
+
 ```php
 ($this->handler)($args);    // click on )(
 $callback($args);           // click on (

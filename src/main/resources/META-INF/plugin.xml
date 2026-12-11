@@ -6,6 +6,8 @@
         Ctrl/Cmd+Click (Go to Declaration) where an invokable object meets its arguments, such as the <code>)(</code> in
         <code>($this-&gt;handler)($args)</code> or the <code>(</code> in <code>$callback($args)</code>,
         navigates to the <code>__invoke()</code> method of the object's class.
+        <p><img src="https://raw.githubusercontent.com/juliendufresne/phpstorm-invoke-navigation-plugin/main/docs/demo.gif"
+                alt="Cmd+Click on the parentheses of invokable calls jumps to __invoke()" width="600"></p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
