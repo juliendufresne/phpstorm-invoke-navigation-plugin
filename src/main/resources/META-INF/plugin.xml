@@ -1,7 +1,7 @@
 <idea-plugin>
-    <id>me.dfrsn.invoke-navigation</id>
+    <id>fr.juliendufresne.invoke-navigation</id>
     <name>PHP __invoke Navigation</name>
-    <vendor>dfrsn</vendor>
+    <vendor url="https://github.com/juliendufresne">Julien Dufresne</vendor>
     <description><![CDATA[
         Ctrl/Cmd+Click (Go to Declaration) on the parentheses of a call to an invokable object,
         such as <code>($this-&gt;handler)($args)</code> or <code>$callback($args)</code>,
@@ -12,6 +12,6 @@
     <depends>com.jetbrains.php</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <gotoDeclarationHandler implementation="me.dfrsn.invokenav.InvokeGotoDeclarationHandler"/>
+        <gotoDeclarationHandler implementation="fr.juliendufresne.invokenav.InvokeGotoDeclarationHandler"/>
     </extensions>
 </idea-plugin>

@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.intellij.platform") version "2.19.0"
 }
 
-group = "me.dfrsn"
+group = "fr.juliendufresne"
 version = "0.1.1"
 
 kotlin {

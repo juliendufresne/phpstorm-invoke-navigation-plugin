@@ -1,4 +1,4 @@
-package me.dfrsn.invokenav
+package fr.juliendufresne.invokenav
 
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
 import com.intellij.openapi.editor.Editor
