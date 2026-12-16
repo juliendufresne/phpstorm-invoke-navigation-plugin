@@ -2,13 +2,19 @@
 #
 # On every push to main, releases the version declared in build.gradle.kts if it
 # has no tag yet: runs the tests, builds the plugin zip, then creates the vX.Y.Z
-# tag and a GitHub Release with generated notes and the zip attached.
+# tag and a GitHub Release with generated notes and the zip attached. The zip of
+# that release is then uploaded to the JetBrains Marketplace.
 # Pushes that keep an already-released version do nothing, so bumping `version`
 # in build.gradle.kts is what triggers a release.
+#
+# If only the upload fails, use "Re-run failed jobs". Running the workflow by hand
+# on main also uploads the current version, even if its GitHub Release already exists.
 #
 # Required GitHub Repository Secrets (secrets.*):
 #   GITHUB_TOKEN - Built-in GitHub Actions secret; no additional configuration needed.
 #                  Used by the gh CLI to create the tag and the GitHub Release.
+#   JETBRAINS_MARKETPLACE_TOKEN - Permanent token used to upload the plugin.
+#                  Create it at https://plugins.jetbrains.com/author/me/tokens
 
 name: Release
 
@@ -28,6 +34,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      already-released: ${{ steps.tag.outputs.exists }}
 
     steps:
       - name: Checkout
@@ -89,3 +98,35 @@ jobs:
             --target "${GITHUB_SHA}" \
             --title "${TAG}" \
             --generate-notes
+
+  publish:
+    needs: release
+    if: needs.release.outputs.already-released == 'false' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Download the released zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: gh release download "${TAG}" --pattern '*.zip' --output plugin.zip
+
+      - name: Upload to the JetBrains Marketplace
+        env:
+          MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+          PLUGIN_ID: 37279
+        run: |
+          if [[ -z "${MARKETPLACE_TOKEN}" ]]
+          then
+            echo "::error::The JETBRAINS_MARKETPLACE_TOKEN secret is not set"
+            exit 1
+          fi
+          curl --silent --show-error --fail-with-body \
+            --header "Authorization: Bearer ${MARKETPLACE_TOKEN}" \
+            --form "pluginId=${PLUGIN_ID}" \
+            --form "file=@plugin.zip" \
+            https://plugins.jetbrains.com/api/updates/upload
