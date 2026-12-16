@@ -1,11 +1,8 @@
 package fr.juliendufresne.invokenav
 
-import com.intellij.model.Symbol
-import com.intellij.model.psi.ImplicitReferenceProvider
-import com.intellij.model.psi.PsiSymbolReference
-import com.intellij.model.psi.PsiSymbolService
+import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
+import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.DumbService
-import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiWhiteSpace
 import com.jetbrains.php.PhpIndex
@@ -19,7 +16,7 @@ import com.jetbrains.php.lang.psi.resolve.types.PhpType
 
 /**
  * Makes the junction between an "invokable object" callee and its argument list navigate to the `__invoke()` method
- * of the callee's class, and underlines the `(` that opens the arguments.
+ * of the callee's class.
  *
  * Handles calls whose callee is an expression rather than a function name, for example:
  * - `($this->handler)($args)`: the `)` closing the callee and the `(` opening the arguments
@@ -29,23 +26,19 @@ import com.jetbrains.php.lang.psi.resolve.types.PhpType
  * Any whitespace between the callee and its arguments (a call split over two lines) counts too. The other parentheses
  * and the identifiers keep their usual behavior.
  */
-class InvokeReferenceProvider : ImplicitReferenceProvider {
+class InvokeGotoDeclarationHandler : GotoDeclarationHandler {
 
-    override fun getImplicitReference(element: PsiElement, offsetInElement: Int): PsiSymbolReference? {
-        // The platform also asks about the element just before the offset. Right after the `(`, the first argument
-        // keeps its own navigation (the caret sits before it, or the pointer is on its left half).
-        if (element.node?.elementType == PhpTokenTypes.chLPAREN && offsetInElement > 0) return null
+    override fun getGotoDeclarationTargets(sourceElement: PsiElement?, offset: Int, editor: Editor?): Array<PsiElement>? {
+        // The platform shifts the offset onto an identifier or `)` ending there to find sourceElement: with the pointer
+        // on the `(` of `$callback(`, it is `$callback`. The raw offset tells what is really there.
+        val element = sourceElement?.containingFile?.findElementAt(offset) ?: return null
         val call = findInvokableCall(element) ?: return null
         val callee = call.firstChild as? PhpTypedElement ?: return null
-        val openParen = argumentListOpenParen(call) ?: return null
         // Resolving types needs the indexes, which are unavailable (and would throw) while indexing.
         if (DumbService.isDumb(call.project)) return null
 
         val targets = findInvokeMethods(callee)
-        if (targets.isEmpty()) return null
-
-        val parenRange = openParen.textRange.shiftLeft(call.textRange.startOffset)
-        return InvokeReference(call, parenRange, targets)
+        return if (targets.isEmpty()) null else targets.toTypedArray()
     }
 
     /**
@@ -109,17 +102,6 @@ class InvokeReferenceProvider : ImplicitReferenceProvider {
             .mapNotNull { it.findMethodByName(INVOKE) }
             .distinct()
             .toList()
-    }
-
-    private class InvokeReference(
-        private val call: FunctionReference,
-        private val range: TextRange,
-        private val targets: List<Method>,
-    ) : PsiSymbolReference {
-        override fun getElement(): PsiElement = call
-        override fun getRangeInElement(): TextRange = range
-        override fun resolveReference(): Collection<Symbol> =
-            targets.map { PsiSymbolService.getInstance().asSymbol(it) }
     }
 
     private companion object {

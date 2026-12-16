@@ -1,10 +1,9 @@
 package fr.juliendufresne.invokenav
 
+import com.intellij.codeInsight.TargetElementUtil
 import com.intellij.codeInsight.navigation.CtrlMouseData
+import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationOrUsageHandler2
-import com.intellij.model.psi.ImplicitReferenceProvider
-import com.intellij.model.psi.PsiSymbolService
-import com.intellij.model.psi.impl.targetSymbols
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadAction
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -12,13 +11,13 @@ import com.jetbrains.php.lang.psi.elements.Method
 import java.util.concurrent.TimeUnit
 
 /**
- * Goes through the same entry point as Ctrl/Cmd+hover and Go to Declaration, so the platform's own offset handling
- * (it also looks at the element just before the offset) is part of what is tested.
+ * Queries the registered handlers the way the platform does, including its offset handling (it shifts the offset onto
+ * an adjacent identifier to find the source element).
  *
  * `<caret>` stands for the mouse pointer: on the left half of the character after it, or the right half of the one
  * before it.
  */
-class InvokeReferenceProviderTest : BasePlatformTestCase() {
+class InvokeGotoDeclarationHandlerTest : BasePlatformTestCase() {
 
     private val classes = """
         namespace App;
@@ -164,27 +163,44 @@ class InvokeReferenceProviderTest : BasePlatformTestCase() {
         assertNotInvoke("function run(Handler \$h) { \$h->__invoke<caret>(1); }")
     }
 
-    fun testProviderIsRegistered() {
-        assertTrue(ImplicitReferenceProvider.EP_NAME.extensionList.any { it is InvokeReferenceProvider })
+    fun testUnderlinesEndOfCallee() {
+        // The platform prefers a `)` or an identifier ending at the pointer, and offers no way to override it.
+        assertEquals(")", underlined("function run(Handler \$cb) { (\$cb)<caret>(1); }"))
+        assertEquals("\$cb", underlined("function run(Handler \$cb) { (\$cb<caret>)(1); }"))
+        assertEquals("\$cb", underlined("function run(Handler \$cb) { \$cb<caret>(1); }"))
     }
 
-    /** Asserts that hovering underlines the `(` opening the arguments and navigates to [expected]. */
     private fun assertInvoke(code: String, vararg expected: String) {
-        val hover = hover(code)
-        assertEquals("underlined text", "(", hover.underlined)
-        assertEquals(expected.sorted(), hover.targets)
+        assertEquals(expected.sorted(), invokeTargets(code))
     }
 
-    /** Asserts that hovering does not produce this plugin's navigation (the platform's own may still apply). */
+    /** Asserts that this plugin's navigation does not apply (the platform's own may still do). */
     private fun assertNotInvoke(code: String) {
-        val hover = hover(code)
-        assertFalse("unexpected __invoke navigation: $hover", hover.underlined == "(" && hover.targets.isNotEmpty())
+        assertEquals(emptyList<String>(), invokeTargets(code))
     }
 
-    private data class Hover(val underlined: String?, val targets: List<String>)
+    private fun invokeTargets(code: String): List<String> {
+        configure(code)
+        val editor = myFixture.editor
+        val offset = myFixture.caretOffset
+        // Same lookup as the platform: the source element is at the shifted offset, but handlers get the raw one.
+        val sourceElement = myFixture.file.findElementAt(
+            TargetElementUtil.adjustOffset(myFixture.file, editor.document, offset),
+        )
+        val targets = GotoDeclarationHandler.EP_NAME.extensionList
+            .firstNotNullOfOrNull { handler ->
+                handler.getGotoDeclarationTargets(sourceElement, offset, editor)?.takeIf { it.isNotEmpty() }
+            }
+        return targets.orEmpty()
+            .filterIsInstance<Method>()
+            .filter { it.name == "__invoke" }
+            .map { it.fqn.removePrefix("\\").replace(".", "::") }
+            .sorted()
+    }
 
-    private fun hover(code: String): Hover {
-        myFixture.configureByText("test.php", "<?php\n$classes\n\n${code.trimIndent()}\n")
+    /** Returns the text underlined by Ctrl/Cmd+hover. */
+    private fun underlined(code: String): String? {
+        configure(code)
         val editor = myFixture.editor
         val file = myFixture.file
         val offset = myFixture.caretOffset
@@ -195,14 +211,10 @@ class InvokeReferenceProviderTest : BasePlatformTestCase() {
                 runReadAction { GotoDeclarationOrUsageHandler2.getCtrlMouseData(editor, file, offset) }
             }
             .get(30, TimeUnit.SECONDS)
-        val underlined = data?.ranges?.joinToString("") { file.text.substring(it.startOffset, it.endOffset) }
+        return data?.ranges?.joinToString("") { file.text.substring(it.startOffset, it.endOffset) }
+    }
 
-        val targets = targetSymbols(file, offset)
-            .mapNotNull { PsiSymbolService.getInstance().extractElementFromSymbol(it) as? Method }
-            .filter { it.name == "__invoke" }
-            .map { it.fqn.removePrefix("\\").replace(".", "::") }
-            .sorted()
-
-        return Hover(underlined, targets)
+    private fun configure(code: String) {
+        myFixture.configureByText("test.php", "<?php\n$classes\n\n${code.trimIndent()}\n")
     }
 }

@@ -14,9 +14,10 @@ $this->getHandler()($args); // click on )(
     ($args);                // click on ) or (
 ```
 
-Hovering with Cmd/Ctrl held underlines the `(`. Clicking `handler`, `$callback`, the arguments or the other
-parentheses keeps the default behavior. Union types offer every matching `__invoke()`, and inherited `__invoke()`
-methods are found.
+Hovering with Cmd/Ctrl held underlines the element the IDE finds next to the pointer: usually the `)` before the
+arguments, or the name just before the parenthesis (`$callback` in `$callback($args)`). Clicking `handler`,
+`$callback`, the arguments or the other parentheses keeps the default behavior. Union types offer every matching
+`__invoke()`, and inherited `__invoke()` methods are found.
 
 ## Build
 
