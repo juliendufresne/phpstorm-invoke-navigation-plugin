@@ -1,0 +1,48 @@
+# Verify
+#
+# On pull requests: runs the tests, builds the plugin, then checks it with the
+# JetBrains Plugin Verifier. Fails when the plugin is incompatible with a supported
+# PhpStorm version, or uses internal or experimental API.
+
+name: Verify
+
+on:
+  pull_request:
+
+concurrency:
+  group: verify-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        # https://github.com/actions/checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Java
+        # https://github.com/actions/setup-java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        # https://github.com/gradle/actions
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # v6 defaults to 'enhanced', a proprietary caching component that requires
+          # accepting the Gradle Terms of Use. 'basic' is open source (GitHub Actions cache).
+          cache-provider: basic
+
+      - name: Test and build
+        run: ./gradlew check buildPlugin
+
+      - name: Verify compatibility and API usage
+        run: ./gradlew verifyPlugin

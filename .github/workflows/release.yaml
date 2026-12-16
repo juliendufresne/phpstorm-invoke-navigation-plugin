@@ -1,9 +1,10 @@
 # Release
 #
 # On every push to main, releases the version declared in build.gradle.kts if it
-# has no tag yet: runs the tests, builds the plugin zip, then creates the vX.Y.Z
-# tag and a GitHub Release with generated notes and the zip attached. The zip of
-# that release is then uploaded to the JetBrains Marketplace.
+# has no tag yet: runs the tests, builds the plugin zip, checks it with the
+# JetBrains Plugin Verifier (which fails on internal or experimental API), then
+# creates the vX.Y.Z tag and a GitHub Release with generated notes and the zip
+# attached. The zip of that release is then uploaded to the JetBrains Marketplace.
 # Pushes that keep an already-released version do nothing, so bumping `version`
 # in build.gradle.kts is what triggers a release.
 #
@@ -87,6 +88,10 @@ jobs:
       - name: Test and build
         if: steps.tag.outputs.exists == 'false'
         run: ./gradlew check buildPlugin
+
+      - name: Verify compatibility and API usage
+        if: steps.tag.outputs.exists == 'false'
+        run: ./gradlew verifyPlugin
 
       - name: Create release
         if: steps.tag.outputs.exists == 'false'
